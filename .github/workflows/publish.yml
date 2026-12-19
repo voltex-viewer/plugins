@@ -1,0 +1,35 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: node build.mjs "${{ vars.REGISTRY_URL }}"
+
+      - name: Upload
+        if: github.event_name != 'pull_request'
+        env:
+          BUCKET: ${{ vars.S3_BUCKET }}
+          AWS_ENDPOINT_URL: ${{ vars.S3_ENDPOINT }}
+          AWS_DEFAULT_REGION: ${{ vars.S3_REGION }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          aws s3 cp dist "s3://$BUCKET" --recursive --exclude index.json \
+            --content-type application/zip --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp dist/index.json "s3://$BUCKET/index.json" \
+            --content-type application/json --cache-control "public, max-age=300"
