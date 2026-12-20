@@ -30,6 +30,7 @@ async function addPackage({ name, source, integrity }, current) {
     await writeFile(file, bytes);
     const manifest = JSON.parse(execFileSync('unzip', ['-p', file, 'manifest.json']));
     if (manifest.name !== name) throw new Error(`${name}: the package is for ${manifest.name}`);
+    if (!manifest.voltexApiVersion) throw new Error(`${name}: manifest.json has no voltexApiVersion`);
     if (manifest.version === current?.version) throw new Error(`${name}: ${manifest.version} is already published, so a changed package needs a new version`);
 
     const { version, displayName, description, voltexApiVersion } = manifest;
